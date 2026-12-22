@@ -7,8 +7,8 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
@@ -16,6 +16,8 @@ jobs:
 
       - name: Select Xcode
         run: |
+          echo "Available Xcodes:"
+          ls /Applications | grep -i xcode || true
           # Prefer a recent Xcode; fall back to default
           if [ -d /Applications/Xcode_16.4.app ]; then
             sudo xcode-select -s /Applications/Xcode_16.4.app
@@ -26,12 +28,22 @@ jobs:
           else
             sudo xcode-select -s /Applications/Xcode.app
           fi
+          echo "Selected:"
           xcodebuild -version
-          ls /Applications | grep -i xcode || true
 
       - name: Build (unsigned)
         run: |
+          set -o pipefail
           xcodebuild \
+            -project FakeJailbreak.xcodeproj \
+            -scheme FakeJailbreak \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | xcpretty || xcodebuild \
             -project FakeJailbreak.xcodeproj \
             -scheme FakeJailbreak \
             -configuration Release \
@@ -48,6 +60,7 @@ jobs:
           
           if [ ! -d "$APP_PATH" ]; then
             echo "App not found at $APP_PATH"
+            echo "Searching for .app bundles..."
             find build -name "*.app" -type d || true
             exit 1
           fi
